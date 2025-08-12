@@ -197,6 +197,32 @@ const showExample = function (code) {
   inputBox.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
 }
 
+function cleanupGeneratedCode(generatedCode) {
+  debugger
+  const lines = generatedCode.split('\n')
+  const blacklist = ['Sec-Fetch', 'sec-ch-ua', "'Origin'", "'Accept-Language':", "'Connection': 'keep-alive'", "'Referer':", "'User-Agent':", "'Accept':"  ]
+  return lines.filter(line => !blacklist.some(word => line.toLowerCase().includes(word.toLowerCase()))).join('\n')
+}
+
+function addPrefixAndSuffix(generatedCode) {
+  return `const request = await ${generatedCode}
+
+if (request.ok) {
+  console.log("Success")
+} else {
+  console.error("Error: " + request.status)
+}
+
+try {
+  const response = await request.json()
+  console.log(JSON.stringify(response, null, 2))
+} catch (error) {
+  console.error("Error parsing response as json")
+  console.error(await request.text())
+}
+`
+}
+
 const convert = function () {
   let curlCode = document.getElementById('curl-code').value
   try {
@@ -231,6 +257,14 @@ const convert = function () {
       // remove trailing newline
       if (generatedCode.endsWith('\n')) {
         generatedCode = generatedCode.slice(0, -1)
+      }
+
+      generatedCode = cleanupGeneratedCode(generatedCode)
+      if (language === 'javascript') {
+        const addPrefixSuffixCheckbox = document.getElementById('add-prefix-suffix')
+        if (addPrefixSuffixCheckbox && addPrefixSuffixCheckbox.checked) {
+          generatedCode = addPrefixAndSuffix(generatedCode)
+        }
       }
       hideIssuePromo()
       showCopyToClipboard()
@@ -269,8 +303,20 @@ const convert = function () {
     warnings.push(['copy-as-cmd', 'Did you click "Copy as cURL (cmd)" instead of "Copy as cURL (bash)"? Only bash commands are supported.'])
   }
   if (warnings && warnings.length) {
-    warningsEl.textContent = warnings.map(w => w[1]).join('\n')
-    warningsContainerEl.style.display = 'inline-block'
+    const blacklist = [
+      '"Origin" header is forbidden in fetch()',
+      '"Referer" header is forbidden in fetch()',
+      '"Cookie" header is forbidden in fetch()',
+      '"Connection" header is forbidden in fetch()', 'copy-as-curl', 'copy-as-cmd']
+
+    warnings = warnings.filter(w => !blacklist.some(word => w[1].toLowerCase().includes(word.toLowerCase())))
+    if (warnings.length > 0) {
+      warningsEl.textContent = warnings.map(w => w[1]).join('\n')
+      warningsContainerEl.style.display = 'inline-block'
+    } else {
+      warningsEl.textContent = ''
+      warningsContainerEl.style.display = 'none'
+    }
   } else {
     warningsEl.textContent = ''
     warningsContainerEl.style.display = 'none'
@@ -305,6 +351,12 @@ if (Object.prototype.hasOwnProperty.call(languages, startingLanguage)) {
 const curlCodeInput = document.getElementById('curl-code')
 curlCodeInput.addEventListener('input', convert)
 
+// listen for change in prefix/suffix checkbox
+const addPrefixSuffixCheckbox = document.getElementById('add-prefix-suffix')
+if (addPrefixSuffixCheckbox) {
+  addPrefixSuffixCheckbox.addEventListener('change', convert)
+}
+
 // listen for change in select
 const languageSelect = document.getElementById('language-select')
 languageSelect.addEventListener('change', function () {
@@ -326,41 +378,7 @@ for (const navbarItem of languageNavbarItems) {
   })
 }
 
-const getExample = document.getElementById('get-example')
-getExample.addEventListener('click', function (e) {
-  e.preventDefault() // Don't scroll to the top of the page
-  showExample(getExampleText)
-})
 
-const postExample = document.getElementById('post-example')
-postExample.addEventListener('click', function (e) {
-  e.preventDefault()
-  showExample(postExampleText)
-})
-
-const basicAuthExample = document.getElementById('basic-auth-example')
-basicAuthExample.addEventListener('click', function (e) {
-  e.preventDefault()
-  showExample(authExampleText)
-})
-
-const jsonExample = document.getElementById('json-example')
-jsonExample.addEventListener('click', function (e) {
-  e.preventDefault()
-  showExample(jsonExampleText)
-})
-
-const filesExample = document.getElementById('files-example')
-filesExample.addEventListener('click', function (e) {
-  e.preventDefault()
-  showExample(filesExampleText)
-})
-
-const formExample = document.getElementById('form-example')
-formExample.addEventListener('click', function (e) {
-  e.preventDefault()
-  showExample(formExampleText)
-})
 
 const copyToClipboardEl = document.getElementById('copy-to-clipboard')
 copyToClipboardEl.addEventListener('click', (e) => {

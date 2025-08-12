@@ -118,7 +118,16 @@ export default {
               }
             }
           },
-          'sass-loader'
+          {
+            loader: 'sass-loader',
+            options: {
+              api: 'modern-compiler',
+              sassOptions: {
+                quietDeps: true,
+                silenceDeprecations: ['import', 'legacy-js-api']
+              }
+            }
+          }
         ]
       }
     ]
